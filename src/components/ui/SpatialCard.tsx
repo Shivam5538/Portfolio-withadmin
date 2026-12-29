@@ -69,7 +69,6 @@ export function SpatialCard({
       onMouseLeave={handleMouseLeave}
       style={{
         perspective: 1200,
-        transformStyle: "preserve-3d",
       }}
       initial={{ opacity: 0, y: 36, scale: 0.96 }}
       whileInView={{ opacity: 1, y: 0, scale: 1 }}
@@ -84,7 +83,6 @@ export function SpatialCard({
         style={{
           rotateX: enableTilt ? rotateX : 0,
           rotateY: enableTilt ? rotateY : 0,
-          transformStyle: "preserve-3d",
         }}
         className="w-full h-full relative"
       >

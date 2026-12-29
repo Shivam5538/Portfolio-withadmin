@@ -44,7 +44,14 @@ export async function POST(request: Request) {
         },
       });
 
-      uploadedResults.push(mediaRecord);
+      // Avoid returning multi-megabyte data: URLs to clients so subsequent
+      // form submissions (e.g. POST /api/projects) never exceed Vercel's 4.5 MB payload limit.
+      const publicUrl = url.startsWith("data:") ? `/api/files/${mediaRecord.id}` : url;
+
+      uploadedResults.push({
+        ...mediaRecord,
+        url: publicUrl,
+      });
     }
 
     if (uploadedResults.length === 1) {

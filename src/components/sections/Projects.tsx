@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
 import Link from "next/link";
@@ -55,12 +56,39 @@ interface ProjectsProps {
   isHomepage?: boolean;
 }
 
+function normalizeExternalUrl(url?: string | null): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 export default function Projects({ projects, isHomepage = true }: ProjectsProps) {
   const [activeFilter, setActiveFilter] = useState("All");
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [hoveredOverflowId, setHoveredOverflowId] = useState<string | null>(null);
   const [displayLimit, setDisplayLimit] = useState(9);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!selectedProject) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedProject(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedProject]);
 
   const defaultProjects: ProjectItem[] = [
     {
@@ -338,22 +366,22 @@ export default function Projects({ projects, isHomepage = true }: ProjectsProps)
                       )}
 
                       {/* Hover Overlay with Quick Actions */}
-                      <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-[3px] opacity-0 group-hover:opacity-100 transition-all duration-300 flex items-center justify-center gap-3 z-20">
-                        {project.liveUrl && (
+                      <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-[3px] opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto transition-all duration-300 flex items-center justify-center gap-3 z-30">
+                        {normalizeExternalUrl(project.liveUrl) && (
                           <a
-                            href={project.liveUrl}
+                            href={normalizeExternalUrl(project.liveUrl)!}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="translate-y-2 group-hover:translate-y-0 transition-all duration-300 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-gray-900 bg-white/90 border border-white/50 hover:bg-white hover:scale-105 shadow-md"
+                            className="translate-y-2 group-hover:translate-y-0 transition-all duration-300 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-gray-900 bg-white/95 border border-white/50 hover:bg-white hover:scale-105 shadow-md"
                           >
                             <ExternalLink size={13} className="text-blue-600" />
                             Live Demo
                           </a>
                         )}
-                        {project.githubUrl && (
+                        {normalizeExternalUrl(project.githubUrl) && (
                           <a
-                            href={project.githubUrl}
+                            href={normalizeExternalUrl(project.githubUrl)!}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
@@ -447,9 +475,24 @@ export default function Projects({ projects, isHomepage = true }: ProjectsProps)
                           )}
                         </div>
 
-                        <span className="text-xs font-semibold text-blue-600 group-hover:translate-x-1 transition-transform flex items-center">
-                          Details <ChevronRight size={14} />
-                        </span>
+                        <div className="flex items-center gap-3 shrink-0">
+                          {normalizeExternalUrl(project.liveUrl) && (
+                            <a
+                              href={normalizeExternalUrl(project.liveUrl)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-gray-600 hover:text-blue-600 transition-colors"
+                              title="Open Live Demo"
+                            >
+                              <ExternalLink size={13} />
+                              <span className="hidden sm:inline">Live</span>
+                            </a>
+                          )}
+                          <span className="text-xs font-semibold text-blue-600 group-hover:translate-x-1 transition-transform flex items-center">
+                            Details <ChevronRight size={14} />
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -506,18 +549,23 @@ export default function Projects({ projects, isHomepage = true }: ProjectsProps)
       </div>
       </section>
 
-      {/* DEDICATED PROJECT DETAIL MODAL */}
-      <AnimatePresence>
-        {selectedProject && (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 md:p-10">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-              className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col"
-              onClick={(e) => e.stopPropagation()}
-            >
+      {/* DEDICATED PROJECT DETAIL MODAL (Portaled to document.body to escape transformed ancestors) */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {selectedProject && (
+              <div
+                onClick={() => setSelectedProject(null)}
+                className="fixed inset-0 z-[9999] overflow-y-auto bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 md:p-10"
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                  transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                  className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col"
+                  onClick={(e) => e.stopPropagation()}
+                >
               {/* Close Button */}
               <button
                 onClick={() => setSelectedProject(null)}
@@ -602,15 +650,15 @@ export default function Projects({ projects, isHomepage = true }: ProjectsProps)
 
                 {/* Action Buttons Row */}
                 <div className="flex items-center gap-4 flex-wrap pt-2 border-t border-gray-100">
-                  {selectedProject.liveUrl && (
-                    <a href={selectedProject.liveUrl} target="_blank" rel="noopener noreferrer">
+                  {normalizeExternalUrl(selectedProject.liveUrl) && (
+                    <a href={normalizeExternalUrl(selectedProject.liveUrl)!} target="_blank" rel="noopener noreferrer">
                       <Button variant="primary" size="lg" className="rounded-full shadow-md">
                         <ExternalLink size={16} /> Live Demo
                       </Button>
                     </a>
                   )}
-                  {selectedProject.githubUrl && (
-                    <a href={selectedProject.githubUrl} target="_blank" rel="noopener noreferrer">
+                  {normalizeExternalUrl(selectedProject.githubUrl) && (
+                    <a href={normalizeExternalUrl(selectedProject.githubUrl)!} target="_blank" rel="noopener noreferrer">
                       <Button variant="secondary" size="lg" className="rounded-full">
                         <Github size={16} /> View Source Code
                       </Button>
@@ -708,7 +756,9 @@ export default function Projects({ projects, isHomepage = true }: ProjectsProps)
             </motion.div>
           </div>
         )}
-      </AnimatePresence>
+          </AnimatePresence>,
+          document.body
+        )}
     </SectionWrapper>
   );
 }

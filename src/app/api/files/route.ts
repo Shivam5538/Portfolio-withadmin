@@ -50,8 +50,8 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: "File not found" }, { status: 404 });
     }
 
-    // Usage safety check
-    const usage = await checkFileUsage(mediaFile.url);
+    // Usage safety check (match either stored URL or /api/files/[id] proxy URL)
+    const usage = await checkFileUsage(mediaFile.url, [`/api/files/${mediaFile.id}`]);
 
     if (usage.inUse && !force) {
       return NextResponse.json(

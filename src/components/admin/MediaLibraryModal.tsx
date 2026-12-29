@@ -120,7 +120,8 @@ export default function MediaLibraryModal({
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
               {filteredFiles.map((file) => {
-                const isSelected = currentValue === file.url;
+                const selectableUrl = file.url.startsWith("data:") ? `/api/files/${file.id}` : file.url;
+                const isSelected = currentValue === file.url || currentValue === selectableUrl;
                 const isImage =
                   file.mimeType.startsWith("image/") ||
                   [".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"].some((ext) =>
@@ -132,7 +133,7 @@ export default function MediaLibraryModal({
                     key={file.id}
                     type="button"
                     onClick={() => {
-                      onSelect(file.url, file);
+                      onSelect(selectableUrl, file);
                       onClose();
                     }}
                     className={`relative text-left rounded-2xl border transition-all overflow-hidden flex flex-col justify-between group ${

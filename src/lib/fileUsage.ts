@@ -6,24 +6,29 @@ export interface FileReference {
   field: string;
 }
 
-export async function checkFileUsage(url: string): Promise<{ inUse: boolean; references: FileReference[] }> {
-  if (!url) return { inUse: false, references: [] };
+export async function checkFileUsage(
+  url: string,
+  extraUrls: string[] = []
+): Promise<{ inUse: boolean; references: FileReference[] }> {
+  const candidates = new Set(
+    [url, ...extraUrls].map((u) => (u ? u.trim() : "")).filter(Boolean)
+  );
+  if (candidates.size === 0) return { inUse: false, references: [] };
 
   const references: FileReference[] = [];
-  const normalizedUrl = url.trim();
 
   try {
     // 1. Check Profile
     const profiles = await prisma.profile.findMany();
     for (const prof of profiles) {
-      if (prof.avatarUrl && prof.avatarUrl.trim() === normalizedUrl) {
+      if (prof.avatarUrl && candidates.has(prof.avatarUrl.trim())) {
         references.push({
           type: "Profile Avatar",
           name: prof.name || "User Profile",
           field: "avatarUrl",
         });
       }
-      if (prof.resumeUrl && prof.resumeUrl.trim() === normalizedUrl) {
+      if (prof.resumeUrl && candidates.has(prof.resumeUrl.trim())) {
         references.push({
           type: "Profile Resume",
           name: prof.name || "User Profile",
@@ -35,7 +40,7 @@ export async function checkFileUsage(url: string): Promise<{ inUse: boolean; ref
     // 2. Check Projects
     const projects = await prisma.project.findMany();
     for (const proj of projects) {
-      if (proj.coverImageUrl && proj.coverImageUrl.trim() === normalizedUrl) {
+      if (proj.coverImageUrl && candidates.has(proj.coverImageUrl.trim())) {
         references.push({
           type: "Project Cover Image",
           name: `Project "${proj.title}"`,
@@ -46,7 +51,10 @@ export async function checkFileUsage(url: string): Promise<{ inUse: boolean; ref
       if (proj.images) {
         try {
           const parsedImages = JSON.parse(proj.images);
-          if (Array.isArray(parsedImages) && parsedImages.includes(normalizedUrl)) {
+          if (
+            Array.isArray(parsedImages) &&
+            parsedImages.some((img) => typeof img === "string" && candidates.has(img.trim()))
+          ) {
             references.push({
               type: "Project Gallery Image",
               name: `Project "${proj.title}"`,
@@ -62,7 +70,7 @@ export async function checkFileUsage(url: string): Promise<{ inUse: boolean; ref
     // 3. Check SiteContent
     const siteContents = await prisma.siteContent.findMany();
     for (const site of siteContents) {
-      if (site.resumeUrl && site.resumeUrl.trim() === normalizedUrl) {
+      if (site.resumeUrl && candidates.has(site.resumeUrl.trim())) {
         references.push({
           type: "Site Content Resume",
           name: "Hero Section Resume Link",

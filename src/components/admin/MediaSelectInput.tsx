@@ -5,6 +5,7 @@ import { Upload, FolderOpen, Loader2, X, Eye, Image as ImageIcon, FileText } fro
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui";
 import MediaLibraryModal from "./MediaLibraryModal";
+import { compressImageIfNeeded } from "@/lib/compressImage";
 
 interface MediaSelectInputProps {
   value: string;
@@ -35,11 +36,12 @@ export default function MediaSelectInput({
     if (!file) return;
 
     setUploading(true);
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("category", category);
-
     try {
+      const processedFile = await compressImageIfNeeded(file);
+      const formData = new FormData();
+      formData.append("file", processedFile);
+      formData.append("category", category);
+
       const res = await fetch("/api/upload", {
         method: "POST",
         body: formData,

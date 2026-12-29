@@ -32,6 +32,7 @@ import { Input, Textarea, Label, FormError } from "@/components/ui";
 import { slugify } from "@/lib/utils";
 import { renderIconByKey, getBrandColor } from "@/lib/icons";
 import MediaLibraryModal from "@/components/admin/MediaLibraryModal";
+import { compressImageIfNeeded } from "@/lib/compressImage";
 
 
 interface Technology {
@@ -226,14 +227,20 @@ export default function AdminProjectsClient() {
     if (!file) return;
 
     setUploadingImage(true);
-    const formData = new FormData();
-    formData.append("file", file);
-
     try {
+      const processedFile = await compressImageIfNeeded(file);
+      const formData = new FormData();
+      formData.append("file", processedFile);
+      formData.append("category", "Project Images");
+
       const res = await fetch("/api/upload", {
         method: "POST",
         body: formData,
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Upload failed with status ${res.status}`);
+      }
       const data = await res.json();
       if (data.url) {
         setGalleryImages((prev) => [...prev, data.url]);
@@ -243,6 +250,7 @@ export default function AdminProjectsClient() {
       }
     } catch (err) {
       console.error("Failed to upload file:", err);
+      alert(err instanceof Error ? err.message : "Failed to upload image.");
     } finally {
       setUploadingImage(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -316,7 +324,11 @@ export default function AdminProjectsClient() {
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || `Server responded with ${res.status}`);
+        const fallbackMsg =
+          res.status === 413
+            ? "Request payload too large (413). Try re-uploading oversized images or removing raw base64 URLs."
+            : `Server responded with ${res.status}`;
+        throw new Error(errData.error || fallbackMsg);
       }
 
       setShowModal(false);
